@@ -1,0 +1,7 @@
+# Everything heavy and regenerable stays out of git.
+.venv/
+piper-sample-generator/
+data/
+output/
+__pycache__/
+*.pyc

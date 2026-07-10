@@ -1,0 +1,51 @@
+# Training config for the "hey nexon" wake word, consumed by openwakeword/train.py.
+# Paths are relative to the project root (scripts/train.sh cd's there before running).
+#
+# Scale note: these numbers are a STARTER run tuned to finish in a few hours on an 8-core
+# CPU with no GPU. For a stronger model, raise n_samples (30000+), augmentation_rounds (2),
+# and steps (50000) — at the cost of proportionally more time. Everything else can stay.
+
+# --- what we're training -------------------------------------------------------------
+target_phrase:
+  - "hey nexon"
+model_name: hey_nexon
+model_type: dnn
+layer_size: 32
+
+# --- synthetic speech (piper) --------------------------------------------------------
+# Positive clips are TTS of the phrase across many synthetic voices; the negatives are
+# "adversarial" near-miss phrases piper also speaks, so the model learns the boundary.
+n_samples: 10000          # positive + adversarial-negative TRAIN clips each
+n_samples_val: 1000       # ditto for validation
+tts_batch_size: 50
+custom_negative_phrases: []   # add hand-picked confusable phrases here if it over-triggers
+piper_sample_generator_path: ./piper-sample-generator
+
+# --- augmentation (reverb + background noise) ----------------------------------------
+# Each clip is convolved with a room impulse response and mixed with background audio so
+# the model survives real rooms rather than only clean TTS.
+rir_paths:
+  - ./data/mit_rirs
+background_paths:
+  - ./data/background_16k
+background_paths_duplication_rate: [1]
+augmentation_rounds: 1
+augmentation_batch_size: 16
+total_length: 32000        # samples per clip (2.0 s @ 16 kHz)
+
+# --- negative feature banks (precomputed) --------------------------------------------
+# Large sets of precomputed openWakeWord features from generic audio — the bulk of the
+# "not the wake word" signal. train.py appends the generated positive/adversarial features.
+feature_data_files:
+  ACAV100M_sample: ./data/openwakeword_features_ACAV100M_2000_hrs_16bit.npy
+false_positive_validation_data_path: ./data/validation_set_features.npy
+
+# --- training loop -------------------------------------------------------------------
+output_dir: ./output
+steps: 25000
+max_negative_weight: 1500
+target_false_positives_per_hour: 0.2
+batch_n_per_class:
+  ACAV100M_sample: 1024
+  adversarial_negative: 200
+  positive: 200
