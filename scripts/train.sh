@@ -16,9 +16,25 @@ STAGE="${1:-all}"
 
 owt() { echo; echo "=== $* ==="; }
 
+# openWakeWord's melspectrogram/embedding ONNX models aren't shipped in the wheel — they're
+# downloaded on first use into site-packages/openwakeword/resources/models/. That means they
+# vanish whenever the venv is rebuilt, and the feature stage then dies with a bare
+# NO_SUCHFILE. Fetch them if they're missing; it's a no-op once they're there.
+ensure_base_models() {
+  uv run --no-sync python - <<'PY'
+import os.path
+import openwakeword, openwakeword.utils
+
+models = os.path.join(os.path.dirname(openwakeword.__file__), "resources", "models")
+if not os.path.exists(os.path.join(models, "melspectrogram.onnx")):
+    print("=== fetching openwakeword base models ===")
+    openwakeword.utils.download_models()
+PY
+}
+
 generate() { owt "generate clips"; run_train --generate_clips; }
-augment()  { owt "augment clips";  run_train --augment_clips --overwrite; }
-model()    { owt "train model";    run_train --train_model; export_onnx; }
+augment()  { owt "augment clips";  ensure_base_models; run_train --augment_clips --overwrite; }
+model()    { owt "train model";    ensure_base_models; run_train --train_model; export_onnx; }
 run_train() { uv run --no-sync python -m openwakeword.train --training_config "$CONFIG" "$@"; }
 
 export_onnx() {

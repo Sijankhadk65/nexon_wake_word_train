@@ -38,8 +38,10 @@ dependencies = [
     # phrases. openWakeWord imports `dp` and downloads its model, but never declares it.
     "deep-phonemizer>=0.0.19",
     # torch.onnx.export() needs the onnx package itself to write the final model — without
-    # it, training completes and then dies on the very last line.
-    "onnx>=1.16",
+    # it, training completes and then dies on the very last line. Capped below 1.18: from
+    # there on, onnx references ml_dtypes.float4_e2m1fn, which only exists in ml-dtypes>=0.5
+    # — and the numpy<2.1 cap below holds ml-dtypes at 0.4.x, so onnx 1.18+ fails on import.
+    "onnx>=1.16,<1.18",
     # openWakeWord -> acoustics imports scipy.special.sph_harm, which scipy removed in 1.17.
     # Pin below that so `import acoustics` (done at import of openwakeword.data) works.
     "scipy>=1.11,<1.13",
