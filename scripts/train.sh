@@ -5,8 +5,10 @@
 #   scripts/train.sh generate   # just synthesize the speech clips
 #   scripts/train.sh augment    # just compute augmented features
 #   scripts/train.sh model      # just train + export (assumes features exist)
-# Long on CPU (hours). Launch under nohup/setsid for an unattended run; it's resumable —
-# each stage skips work whose output already exists.
+# Hours, even on a GPU (feature computation is CPU-bound via onnxruntime). Launch under
+# nohup/setsid for an unattended run; it's resumable — each stage skips work whose output
+# already exists. NOTE: that skip is by existence, not count — after raising n_samples you
+# must delete output/{positive,negative}_{train,test} or you'll silently reuse the old clips.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CONFIG=configs/hey_nexon.yaml
@@ -21,14 +23,13 @@ run_train() { uv run --no-sync python -m openwakeword.train --training_config "$
 
 export_onnx() {
   owt "export onnx"
-  # train.py writes hey_nexon.onnx into output/hey_nexon/; surface it at output/ for nexon.
-  local src=output/hey_nexon/hey_nexon.onnx
-  if [ -f "$src" ]; then
-    cp "$src" output/hey_nexon.onnx
-    echo "Model ready: $(pwd)/output/hey_nexon.onnx"
-    echo "Point nexon at it:  export NEXON_WAKE_MODEL=$(pwd)/output/hey_nexon.onnx"
+  # train.py writes <output_dir>/<model_name>.onnx — i.e. flat in output/, no subdirectory.
+  local out=output/hey_nexon.onnx
+  if [ -f "$out" ]; then
+    echo "Model ready: $(pwd)/$out"
+    echo "Point nexon at it:  export NEXON_WAKE_MODEL=$(pwd)/$out"
   else
-    echo "WARN: expected $src not found — check the training output above." >&2
+    echo "WARN: expected $out not found — check the training output above." >&2
     exit 1
   fi
 }

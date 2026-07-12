@@ -80,6 +80,14 @@ features → **train** + export. Resumable: each stage skips work whose output a
 
 Run the stages individually if you prefer: `bash scripts/train.sh generate | augment | model`.
 
+> **If you change `n_samples` in the config, delete the old clips first.** The generate stage
+> skips when clips already exist, so it will happily leave a smaller previous run's clips in
+> place and you'll train on the old dataset without noticing:
+>
+> ```bash
+> rm -rf output/positive_train output/positive_test output/negative_train output/negative_test
+> ```
+
 ### Unattended / long runs
 
 ```bash

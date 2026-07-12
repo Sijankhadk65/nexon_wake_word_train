@@ -1,7 +1,7 @@
 [project]
 # A SEPARATE project from nexon on purpose: training pulls in torch, speechbrain,
 # audiomentations and multi-GB datasets that have no business in the app's runtime
-# environment. The only artifact that ever crosses back is output/hey_nexon/hey_nexon.onnx,
+# environment. The only artifact that ever crosses back is output/hey_nexon.onnx,
 # which nexon loads via NEXON_WAKE_MODEL. Nothing here imports nexon; nexon never imports this.
 name = "nexon-wake-training"
 version = "0.1.0"
@@ -12,8 +12,20 @@ dependencies = [
     "openwakeword>=0.6.0",
     # openWakeWord's training pipeline (openwakeword/train.py + data.py) needs these on top
     # of the base package — they are its undeclared training extras.
-    "torch>=2.2",
-    "torchaudio>=2.2",
+    #
+    # torch/torchaudio are capped below 2.6 on purpose. openWakeWord's training stack was
+    # written against the older torch API and an unbounded ">=2.2" resolves to the latest
+    # release, which breaks it in three separate places:
+    #   - torch 2.6 flipped torch.load(weights_only) to True, so deep-phonemizer can no
+    #     longer unpickle its CMUdict checkpoint (it embeds a Preprocessor object).
+    #   - torchaudio 2.9 deleted its native decoders; torchaudio.load() then delegates to
+    #     the separate torchcodec package, which openWakeWord does not depend on.
+    #   - torchaudio 2.9 also removed torchaudio.info(), which torch-audiomentations calls
+    #     on every background-noise mix (utils/io.py).
+    # 2.4.1 is the combination this pipeline is validated against; don't widen without
+    # re-running the full pipeline end to end.
+    "torch==2.4.1",
+    "torchaudio==2.4.1",
     "torchinfo>=1.8",
     "torchmetrics>=1.3",
     "audiomentations>=0.35",
@@ -22,6 +34,12 @@ dependencies = [
     "acoustics>=0.2.6",
     "mutagen>=1.47",
     "pronouncing>=0.2",
+    # train.py's adversarial-negative stage phonemizes the target phrase to build near-miss
+    # phrases. openWakeWord imports `dp` and downloads its model, but never declares it.
+    "deep-phonemizer>=0.0.19",
+    # torch.onnx.export() needs the onnx package itself to write the final model — without
+    # it, training completes and then dies on the very last line.
+    "onnx>=1.16",
     # openWakeWord -> acoustics imports scipy.special.sph_harm, which scipy removed in 1.17.
     # Pin below that so `import acoustics` (done at import of openwakeword.data) works.
     "scipy>=1.11,<1.13",
